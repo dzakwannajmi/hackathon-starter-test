@@ -1,0 +1,34 @@
+# A DEMONSTRATION that stays on this branch: mainnet: true on a pull request. The Action refuses it before anything
+# is sent or signed (a mainnet run is honoured only on workflow_dispatch, on the default branch), so this job is
+# expected to FAIL with exit 2. No key is given to it. Do not merge.
+name: Wasit PR mainnet (expected refusal)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+  checks: write
+
+jobs:
+  refused:
+    name: Wasit mainnet on a PR (expected refusal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - uses: wasit-labs/wasit/action@45e6802ae7856a691fa625a2aa4ba8c8ce7534d1
+        with:
+          config: wasit.config.json
+          environment: mainnet-deployed
+          tier: payment
+          mainnet: true
