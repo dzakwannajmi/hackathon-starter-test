@@ -38,7 +38,7 @@ export function createApp({ facilitatorClient, network, payTo }) {
     if (typeof topic !== "string" || topic.trim() === "" || topic.length > 200) {
       return res.status(400).json({ error: "topic is required (a string of 1 to 200 characters)" });
     }
-    return res.json({ topic, word: "serendipity", meaning: "a happy accident", network });
+    return res.json({ topic, word: "lumen", meaning: "a unit of light", network });
   });
 
   // A body that is not JSON, or too large, gets a short JSON error (no stack trace). An error answer is never settled.
