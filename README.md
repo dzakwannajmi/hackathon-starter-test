@@ -7,8 +7,8 @@ What is inside:
 
 | File | What it does |
 | --- | --- |
-| `server.mjs` | Starts the seller. Listens on `127.0.0.1:4413` on testnet and `127.0.0.1:4414` on mainnet. |
-| `src/app.mjs` | The routes (Express and the `@x402` packages): `/health`, and the paid `POST /paid`. |
+| `server.mjs` | Creates the Express app and starts the seller. Listens on `127.0.0.1:4413` on testnet and `127.0.0.1:4414` on mainnet. |
+| `src/routes.mjs` | The routes, as an Express router with the `@x402` payment middleware: `/health`, and the paid `POST /paid`. |
 | `src/settings.mjs` | Reads the network, the facilitator key and your receiving address. |
 | `wasit.config.json` | Wasit's config: a `testnet` and a `mainnet` environment, the route, and a `reject` case for X402-11. |
 | `.github/workflows/wasit.yml` | Runs Wasit's free checks in GitHub Actions on every pull request and push to `main`. |
@@ -173,18 +173,23 @@ Either way, run the same Wasit checks: the testnet run first, then the mainnet r
 
 ## Make it yours
 
-- **The route.** Change `ROUTE`, the handler and its answer in `src/app.mjs`, then the endpoint in
-  `wasit.config.json` (`path`, `method`, `body`) and the tests in `test/app.test.mjs` to match.
+- **The route.** Change `ROUTE`, the handler and its answer in `src/routes.mjs`, then the endpoint in
+  `wasit.config.json` (`path`, `method`, `body`) and the tests in `test/routes.test.mjs` to match.
 - **The reject case.** X402-11 sends a valid payment with the request in `reject` and expects your route to refuse
   it without charging it. Refuse with a 4xx or 5xx answer: the payment middleware settles every answer below 400,
-  redirects included. Check the request in the handler, after the payment middleware, as `src/app.mjs` does: a route
+  redirects included. Check the request in the handler, after the payment middleware, as `src/routes.mjs` does: a route
   that refuses the request before it asks for payment gives X402-11 nothing to watch, and the check is skipped.
   Without a `reject` case it is skipped too.
-- **The price and the lifetime.** `PRICE` in `src/app.mjs`: keep it low, on mainnet you pay it yourself.
+- **The price and the lifetime.** `PRICE` in `src/routes.mjs`: keep it low, on mainnet you pay it yourself.
   `LIFETIME_SECONDS` stays between 30 and 300, or X402-11 is skipped.
 - **Deploying.** `HOST` and `PORT` set where the seller listens (default `127.0.0.1`, and 4413 or 4414 by network).
   For a deployed service, add an environment with its `https://` address as `baseUrl`, on the same network and with
   the same `pinned.payTo` as the local one.
+- **On Vercel.** The seller deploys as an Express app, with `server.mjs` as the entrypoint (Vercel requires the
+  entrypoint to import `express`, which is why `server.mjs` creates the app). In the project's settings, our
+  deployment set `HOST=0.0.0.0`, and for mainnet `X402_NETWORK=stellar:pubnet` and `OZ_API_KEY`. Turn off Vercel
+  Authentication (Deployment Protection) for the address Wasit reads, or Wasit gets Vercel's login page instead of
+  your seller.
 
 ## Keys
 
@@ -203,7 +208,7 @@ operate.
 | Message | What to do |
 | --- | --- |
 | `pinned.payTo is still the template's placeholder` | Step 2 (or Step 6.4 for mainnet). |
-| `the facilitator … did not answer /supported` | Check `OZ_API_KEY`: it must be the key of the network in `X402_NETWORK`. |
+| `the facilitator … did not answer /supported` | Check `OZ_API_KEY`: it must be the key of the network in `X402_NETWORK`. If the reason is `fetch failed`, the facilitator was not reached: try again. |
 | `X402_NETWORK is stellar:pubnet: set OZ_API_KEY` | Mainnet needs the OpenZeppelin mainnet key. |
 | `cannot read wasit.config.json (ENOENT)` | Run Wasit from this folder, or pass `--config <path>`. |
 | `a paying run there needs --mainnet` | You ran the mainnet environment without `--mainnet`. |
@@ -221,12 +226,18 @@ On Stellar testnet, with test funds:
   `npm run test:template`: 5 pass. `npm audit`: 0 vulnerabilities.
 - `wasit run --read-only --start` without a key (public facilitator): X402-01 to X402-05 pass.
 - The same with an OpenZeppelin testnet key: X402-01 to X402-05 pass.
-- The paid run through the OpenZeppelin testnet facilitator, three times (the last on these files): X402-01 to
+- The paid run through the OpenZeppelin testnet facilitator, four times (the last on these files): X402-01 to
   X402-11 pass, in about two minutes each. Each run settled one payment of 0.01 USDC, with the fee paid by the
   facilitator, read back on Horizon testnet.
 - The template as shipped: the seller refuses the placeholder address, and the run stops with exit 2.
+- The seller deployed on Vercel from these files, through the public facilitator: `wasit run` against its `https://`
+  address, X402-01 to X402-11 pass, one settlement of 0.01 USDC read back on Horizon testnet.
+- The workflow in [a repository made from this template](https://github.com/dzakwannajmi/hackathon-starter-test):
+  the first run stops at the placeholder address; after Step 2, the runs on a push and on
+  [a pull request](https://github.com/dzakwannajmi/hackathon-starter-test/pull/1) pass X402-01 to X402-05 and Wasit
+  writes its report on the pull request.
 
-On Stellar mainnet, with real funds, following Step 6 (18:14 UTC):
+On Stellar mainnet, with real funds, following Step 6 (18:14 UTC, on commit `dc06db1`; the routes have moved since):
 
 - `wasit run --dry-run --env mainnet`: the plan, at most $0.045 of the $1 cap, nothing signed.
 - `wasit run --mainnet --env mainnet --ledger-dir ./ledgers`: X402-01 to X402-11 pass, `Ledger: consistent`, exit 0.
@@ -234,7 +245,7 @@ On Stellar mainnet, with real funds, following Step 6 (18:14 UTC):
   [the transaction](https://stellar.expert/explorer/public/tx/5fa0aa817f5462f10b9a9c73ddad264f612a6cdd6b03e488f219d0e1555a8084),
   read back on public Horizon. The payer's USDC went down by exactly 0.01 and its XLM did not move.
 
-Not yet run with this template: the workflow in a GitHub repository, Windows.
+Not yet run with this template: a mainnet run of a deployed copy, Windows.
 
 ## License
 
