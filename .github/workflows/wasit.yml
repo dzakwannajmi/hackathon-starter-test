@@ -9,7 +9,8 @@
 name: Wasit
 
 on:
-  pull_request:
+  # In this test repository the pull request check is wasit-pr-mainnet.yml, which reads the deployed mainnet seller.
+  # Both write the same pull request comment, so the testnet one runs on pushes to main only.
   push:
     branches: [main]
 
