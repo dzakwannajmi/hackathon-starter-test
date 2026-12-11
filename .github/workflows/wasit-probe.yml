@@ -1,0 +1,29 @@
+# Read-only probe of the DEPLOYED seller from a GitHub runner: no key, no payment, nothing signed.
+name: Wasit probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+  checks: write
+
+jobs:
+  probe:
+    name: Wasit probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: wasit-labs/wasit/action@45e6802ae7856a691fa625a2aa4ba8c8ce7534d1
+        with:
+          config: wasit.config.json
+          environment: mainnet-deployed
+          tier: read-only
